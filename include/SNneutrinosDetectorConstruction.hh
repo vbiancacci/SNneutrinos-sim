@@ -8,6 +8,9 @@
 #include "G4SystemOfUnits.hh"
 #include "TGraph.h"
 #include <cmath>
+#include <fstream>
+#include <vector>
+#include <sstream>
 
 
 class SNneutrinosDetectorMessenger;
@@ -140,6 +143,48 @@ class SNneutrinosDetectorConstruction : public G4VUserDetectorConstruction
 
     return table;
   }
+
+void ReadDataArray(const std::string& filename,
+                      G4double*& energyArray,
+                      G4double*& valueArray,
+                      G4int& nEntries)
+{
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        G4Exception("ReadDataArray", "FileNotFound", FatalException,
+                    ("Cannot open file: " + filename).c_str());
+    }
+
+    // First, count number of valid lines
+    nEntries = 0;
+    std::string line;
+    while (std::getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        ++nEntries;
+    }
+
+    // Allocate arrays
+    energyArray = new G4double[nEntries];
+    valueArray  = new G4double[nEntries];
+
+    // Rewind file
+    file.clear();
+    file.seekg(0, std::ios::beg);
+
+    // Fill arrays
+    G4double e, v;
+    G4int idx = 0;
+    while (std::getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream iss(line);
+        if (!(iss >> e >> v)) continue;
+        energyArray[idx] = e * eV;  // convert to Geant4 units
+        valueArray[idx]  = v;       // efficiency or reflectivity
+        ++idx;
+    }
+
+    file.close();
+}
 
  private:
   void PrintError(G4String);
