@@ -481,17 +481,17 @@ WaterToVM2000_opSurface->SetMaterialPropertiesTable(borderMPT);
 
     G4double density_bor = 2.23 * g/cm3;
 
-    G4Material* borosilicate = new G4Material(
+    G4Material* borosilicate_mat = new G4Material(
         "borosilicate",
         density_bor,
         5
     );
 
-    borosilicate->AddElement(Si, 0.376);
-    borosilicate->AddElement(O,  0.543);
-    borosilicate->AddElement(B,  0.040);
-    borosilicate->AddElement(Na, 0.029);
-    borosilicate->AddElement(Al, 0.012);
+    borosilicate_mat->AddElement(Si, 0.376);
+    borosilicate_mat->AddElement(O,  0.543);
+    borosilicate_mat->AddElement(B,  0.040);
+    borosilicate_mat->AddElement(Na, 0.029);
+    borosilicate_mat->AddElement(Al, 0.012);
 
 
 
@@ -501,21 +501,22 @@ G4double angle_segment = 69.449 * deg;
 
 // Angular configuration
 G4double pmt_starting_angle = 0.0 * deg;
-G4double pmt_ending_angle   = 2 *CLHEP::pi; //360.0 * deg;   // 2*pi
+G4double pmt_ending_angle   = 360.0 * deg;   // 2 *CLHEP::pi; 
 
 // Photocathode geometry
 G4double photocathode_inner_radius = 109.84 * mm;
 G4double photocathode_outer_radius = 110.00 * mm;
 
 G4double photocathode_theta_start = 0.0;
-G4double photocathode_theta_end   = (angle_segment/180.) *CLHEP::pi;  // already in deg
+G4double photocathode_theta_end   = angle_segment; //(angle_segment/180.) *CLHEP::pi;  // already in deg
+G4double photocathode_theta_end_rad   = (angle_segment*2./180.) *CLHEP::pi;  // already in deg
 
 G4double photocathode_height =
     photocathode_outer_radius *
-    (1.0 - std::cos(photocathode_theta_end));
+    (1.0 - std::cos(photocathode_theta_end_rad));
 
 G4double photocathode_height_difference =
-    photocathode_outer_radius - photocathode_height;
+    photocathode_outer_radius *cos(photocathode_theta_end_rad);
 
 // PMT body
 G4double pmt_outer_radius = 103.0 * mm;
@@ -547,7 +548,7 @@ G4double acryl_inner_radius = photocathode_inner_radius;
 G4double acryl_outer_radius = pmt_air_outer_radius + 6.0 * mm;
 
 G4double acryl_theta_start = 0.0 * deg;
-G4double acryl_theta_end   = (angle_segment/180.) *CLHEP::pi; //angle_segment;
+G4double acryl_theta_end   = angle_segment; //(angle_segment/180.) *CLHEP::pi; //angle_segment;
 
 // Steel bottom
 G4double pmt_steel_bottom_height = 30.0 * mm;
@@ -561,7 +562,7 @@ G4double pmt_cathode_offset =
     -water_height / 2.0
     + reflective_foil_thickness
     - photocathode_height_difference
-    + 0.5 * pmt_steel_cone_height
+    + 0.5* pmt_steel_cone_height
     + pmt_steel_bottom_height;
 
 G4double pmt_cone_offset =
@@ -574,7 +575,7 @@ G4double pmt_cone_offset =
 G4double pmt_bottom_offset =
     -water_height / 2.0
     + reflective_foil_thickness
-    + 0.5 * pmt_steel_bottom_height
+    + pmt_steel_bottom_height /2.
     + 2e-9 * mm;
 
 
@@ -654,7 +655,7 @@ G4Cons* pmt_steel_cone = new G4Cons(
     pmt_steel_cone_lower_rmax,   // rmax1
     pmt_steel_cone_upper_rmin,   // rmin2
     pmt_steel_cone_upper_rmax,   // rmax2
-    0.5 * pmt_steel_cone_height, // half-height
+    pmt_steel_cone_height/4., // half-height
     pmt_starting_angle,          // starting phi
     pmt_ending_angle             // delta phi
 );
@@ -725,38 +726,63 @@ G4OpticalSurface* to_photocathode = new G4OpticalSurface(
     // Surface roughness
     to_photocathode->SetSigmaAlpha(0.01);
 
-
-  G4double* wvl_reflectivity;
-  G4double* refl;
-  G4int nEntries_refl;
     
-    ReadDataArray("pmt_photocathode_reflectivity.dat", wvl_reflectivity, refl, nEntries_refl);
+  //ReadDataArray("../materials/pmt_photocathode_reflectivity.dat", wvl_reflectivity, refl, nEntries_refl);
+    const G4int nEntries_refl = 2;
+
+G4double energy_refl[nEntries_refl];
+G4double refl[nEntries_refl];
+
+
+G4double wavelength[nEntries_refl] = {
+    700.0 * nm,   // IMPORTANT: lower energy first
+    270.0 * nm
+};
+
+for (G4int i = 0; i < nEntries_refl; ++i) {
+    energy_refl[i] = LambdaE/ wavelength[i];
+}
+
+
+G4double n = 1.49; 
+
+// Fresnel reflectivity at normal incidence
+G4double reflectivity_max =
+    std::pow((1.0 - n) / (1.0 + n), 2);
+
+// Fill constant reflectivity (max - 0.01)
+for (G4int i = 0; i < nEntries_refl; ++i) {
+    refl[i] = reflectivity_max - 0.01;
+}
 
 
   G4double* wvl_eff;
   G4double* pmt_efficiency;
   G4int nEff;
     
-  ReadDataArray("pmt_etl9354kb_photocathode_efficiency.dat",
+  ReadDataArray("../materials/pmt_etl9354kb_qe.dat",
                  wvl_eff, pmt_efficiency, nEff);
   
   G4double collection_efficiency = 0.85;
     G4double* efficiencyArray = new G4double[nEff];
+    G4double* energ_eff = new G4double[nEff];
     for (G4int i = 0; i < nEff; ++i) {
         efficiencyArray[i] = pmt_efficiency[i] / 100.0 * collection_efficiency;
+        energ_eff[i] = LambdaE / wvl_eff[i];
     }
+    std::reverse(efficiencyArray, efficiencyArray + nEff);
+    std::reverse(energ_eff, energ_eff + nEff);
 
  G4MaterialPropertiesTable* phtocatode_mpt = new G4MaterialPropertiesTable();
-    phtocatode_mpt->AddProperty("REFLECTIVITY", wvl_reflectivity, refl, nEntries_refl);
-    phtocatode_mpt->AddProperty("EFFICIENCY",   wvl_eff, efficiencyArray, nEff);
+    phtocatode_mpt->AddProperty("REFLECTIVITY", energy_refl, refl, nEntries_refl);
+    phtocatode_mpt->AddProperty("EFFICIENCY",   energ_eff, efficiencyArray, nEff);
 
     // Attach to material and optical surface
     //G4Material* photocathode_material = new G4Material();
     //photocathode_material->SetMaterialPropertiesTable(mpt);
     to_photocathode->SetMaterialPropertiesTable(phtocatode_mpt);
 
-    delete[] wvl_reflectivity;
-    delete[] refl;
+  
     delete[] wvl_eff;
     delete[] pmt_efficiency;
     delete[] efficiencyArray;
@@ -772,14 +798,14 @@ G4Tubs* pmt_steel_bottom = new G4Tubs(
     "pmt_steel_bottom",
     0,                         // inner radius
     pmt_steel_cone_lower_rmax, // outer radius
-    pmt_steel_bottom_height,   // half-height
+    pmt_steel_bottom_height/2.,   // half-height
     pmt_starting_angle,        // starting phi
     pmt_ending_angle           // delta phi
 );
 
 G4LogicalVolume* pmt_steel_bottom_lv = new G4LogicalVolume(
     pmt_steel_bottom,
-    "G4_STAINLESS-STEEL",
+    pmt_steel,
     "pmt_steel_bottom_lv"
 );
 
@@ -795,35 +821,35 @@ new G4LogicalSkinSurface(
 // Logical volume
 G4LogicalVolume* acryl_lv = new G4LogicalVolume(
     acryl,
-    acryl_material,
-    name_pmt_acryl_lv
+    acryl_mat,
+    "pmt_acryl_lv"
 );
 
 G4LogicalVolume* pmt_air_lv = new G4LogicalVolume(
     pmt_air,
-    pmt_air_material,
-    name_pmt_air_lv
+    pmt_air_mat,
+    "pmt_air_lv"
 );
 G4LogicalVolume* borosilikat_lv = new G4LogicalVolume(
-    pmt_borosilikat_glass,
-    borosilicate_material,
-    name_pmt_borosilikat_lv
+    pmt_borosilicate_glass,
+    borosilicate_mat,
+    "pmt_borosilikat_lv"
 );
 
 G4LogicalVolume* photocathode_lv = new G4LogicalVolume(
     photocathode,
-     "G4_Al",
-    namephotocathode_lv
+     PMTMat,
+    "pmt_photocathode_lv"
 );
 
 new G4LogicalSkinSurface(
     "pmt_cathode_skin_surface",
     photocathode_lv,
-    optical_pmt_surface
+    to_photocathode
 );
 
 
-
+/*
 
 // Rotation
 G4RotationMatrix* rot = new G4RotationMatrix();
@@ -910,7 +936,7 @@ new G4PVPlacement(
     0,
     true
 );
-
+*/
 
 
 ///////////////////////////////////////////////////////////////////////777
@@ -928,19 +954,22 @@ new G4PVPlacement(
   G4double pos_x = 0.;
   G4double pos_y = 0.;
   G4double pos_z = 0.;
+  G4double zpos_cone = 0.;
+  G4double zpos_bottom = 0.;
+  G4double zpos_cathode = 0.;
   G4double pos_r = 0.;
   G4double pos_theta = 0.;
 
   G4int PMT_ID = 0.;
 
-  auto* PMTSolid =
-    new G4Tubs("PMT", 0.0 * cm, PMTrad * cm, PMTheight *  cm, 0.0, CLHEP::twopi);
-  auto* fPMTLogical  = new G4LogicalVolume(PMTSolid, PMTMat, "PMT_log");
+  //auto* PMTSolid =
+  //  new G4Tubs("PMT", 0.0 * cm, PMTrad * cm, PMTheight *  cm, 0.0, CLHEP::twopi);
+  //Sauto* fPMTLogical  = new G4LogicalVolume(PMTSolid, PMTMat, "PMT_log");
  
   //Bottom PMT
- G4int bottom_circles = 3; 
+ G4int bottom_circles = 1;//3; 
  G4int n_bottom_PMT=0;
- G4int n_PMT_ring [3] = {12,8,14}; //in the first ring, there are only 10 PMTs, two spot are left empty  //{12,5,8};only currently not working PMT (6 in first ring)
+ G4int n_PMT_ring [3] = {12};//,8,14}; //in the first ring, there are only 10 PMTs, two spot are left empty  //{12,5,8};only currently not working PMT (6 in first ring)
  for (int j=1; j<=bottom_circles; j++){ 
     G4int PMT_bottom_circle = G4int(n_PMT_ring[j-1]/(bottom_circles - j +1));
     for (int i=1;i<=n_PMT_ring[j-1]; i++) {
@@ -952,16 +981,19 @@ new G4PVPlacement(
         pos_theta = G4double(CLHEP::twopi*i/n_PMT_ring[j-1]);
         pos_x = pos_r * cos(pos_theta);
         pos_y = pos_r * sin(pos_theta);
-        pos_z = -water_height/2.+10.*PMTheight+reflective_foil_thickness;
+        //pos_z = -water_height/2.+10.*PMTheight+reflective_foil_thickness;
         PMT_ID = 8000+j*100+i;  //ID starting with 8 is set to the bottom and the second number indicates the ring - number 1 is the most internal ring
-        
+        zpos_cone  = -water_height / 2 + reflective_foil_thickness+  0.25 * pmt_steel_cone_height + pmt_steel_bottom_height + 2e-9;
+        zpos_bottom = -water_height / 2 + reflective_foil_thickness + 0.5 * pmt_steel_bottom_height + 2e-9;
+        zpos_cathode = pmt_cathode_offset;//-water_height / 2 + reflective_foil_thickness- photocathode_height_difference + 0.5 * pmt_steel_cone_height + pmt_steel_bottom_height;
+
         //
-        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, pos_z), acryl_lv, "PMT_acryl_phys", fWaterLogical,false, 0,  true);
+        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, zpos_cathode), acryl_lv, "PMT_acryl_phys", fWaterLogical,false, 0,  true);
         new G4PVPlacement(nullptr, G4ThreeVector(0,0,0), pmt_air_lv, "PMT_air_phys", acryl_lv, false, 0, true);
         new G4PVPlacement( nullptr,G4ThreeVector(0,0,0), borosilikat_lv, "PMT_borosilikat_phys", pmt_air_lv, false, 0,  true );
-        new G4PVPlacement( nullptr, G4ThreeVector(0,0,0),photocathode_lv, namephotocathode, borosilikat_lv, false, PMT_ID );
-        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, pos_z), pmt_steel_cone_lv, "PMT_cone_phys", fWaterLogical, false, 0,  true);
-        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, pos_z), pmt_steel_bottom_lv, "PMT_bottom_phys", fWaterLogical, false, 0,  true);
+        new G4PVPlacement( nullptr, G4ThreeVector(0,0,0),photocathode_lv, "PMT_photocathode_phys", borosilikat_lv, false, PMT_ID );
+        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, zpos_cone), pmt_steel_cone_lv, "PMT_cone_phys", fWaterLogical, false, 0,  true);
+        new G4PVPlacement( nullptr, G4ThreeVector(pos_x, pos_y, zpos_bottom), pmt_steel_bottom_lv, "PMT_bottom_phys", fWaterLogical, false, 0,  true);
         
         //new G4PVPlacement(nullptr, G4ThreeVector(pos_x, pos_y, pos_z), fPMTLogical, "PMT_phys", fWaterLogical, false, PMT_ID);
         
@@ -971,7 +1003,13 @@ new G4PVPlacement(
       }
   } 
   G4cout <<"bottom PMT  " << n_bottom_PMT << G4endl;
-
+/*
+  G4double xpos_cone = 0.;
+  G4double ypos_cone = 0.;
+  G4double zpos_cone = 0.;
+  G4double xpos_bottom = 0.;
+  G4double ypos_bottom = 0.;
+  G4double zpos_bottom = 0.;
   G4int n_PMT=0;
   G4int rings = 4;       
   G4int PMT_lateral [4] ={10, 10, 10, 1}; //{3,4,4,1}; only currently working PMTs
@@ -994,25 +1032,29 @@ new G4PVPlacement(
       G4RotateX3D rotPhi(CLHEP::pi/2.);
       //pos_r = water_radius-10.*PMTheight-reflective_foil_thickness; 
       pos_r = water_radius-reflective_foil_thickness- distance_pmt_base_tank - pmt_steel_cone_height * 0.5 - pmt_steel_bottom_height- 2e-9;
-      pos_x = (r_pos + photocathode_height_difference)* cos(pos_theta);
-      pos_y = (r_pos + photocathode_height_difference) * sin(pos_theta);
+      pos_x = (pos_r + photocathode_height_difference)* cos(pos_theta);
+      pos_y = (pos_r + photocathode_height_difference) * sin(pos_theta);
       G4Translate3D shift(pos_x, pos_y, -water_height/2+ ring_lateral_pos[j-1]);
       auto transform = shift*rotPhi*rotTheta; 
-      xpos_cone = (pos_r + pmt_steel_cone_height * 0.25) * np.cos(pos_theta);
-      ypos_cone = (pos_r + pmt_steel_cone_height * 0.25) * np.sin(pos_theta);
-      pos_z_cone  = -water_height / 2 + reflective_foil_thickness+  0.25 * pmt_steel_cone_height + pmt_steel_bottom_height + 2e-9;
-      xpos_bottom = (pos_r + pmt_steel_cone_height * 0.5 + pmt_steel_bottom_height * 0.5) * np.cos(pos_theta);
-      ypos_bottom = (pos_r + pmt_steel_cone_height * 0.5 + pmt_steel_bottom_height * 0.5) * np.sin(pos_theta);
-      pos_z_bottom = -water_height / 2 + reflective_foil_thickness + 0.5 * pmt_steel_bottom_height + 2e-9;
+      xpos_cone = (pos_r + pmt_steel_cone_height * 0.25) * cos(pos_theta);
+      ypos_cone = (pos_r + pmt_steel_cone_height * 0.25) * sin(pos_theta);
+      zpos_cone  = -water_height / 2 + reflective_foil_thickness+  0.25 * pmt_steel_cone_height + pmt_steel_bottom_height + 2e-9;
+      G4Translate3D shift_cone(xpos_cone, xpos_cone, zpos_cone + ring_lateral_pos[j-1]);
+      auto transform_cone = shift_cone*rotPhi*rotTheta;
+      xpos_bottom = (pos_r + pmt_steel_cone_height * 0.5 + pmt_steel_bottom_height * 0.5) * cos(pos_theta);
+      ypos_bottom = (pos_r + pmt_steel_cone_height * 0.5 + pmt_steel_bottom_height * 0.5) * sin(pos_theta);
+      zpos_bottom = -water_height / 2 + reflective_foil_thickness + 0.5 * pmt_steel_bottom_height + 2e-9;
+            G4Translate3D shift_bottom(xpos_bottom, ypos_bottom, zpos_bottom + ring_lateral_pos[j-1]);
+      auto transform_bottom = shift_bottom*rotPhi*rotTheta;
      
       PMT_ID = (rings-j+1)*100+i;   //ID starting with 1 belogs to the first ring from the top
       
-      new G4PVPlacement( transform, G4ThreeVector(pos_x, pos_y, pos_z), acryl_lv, "PMT_acryl_phys", fWaterLogical,false, 0,  true);
+      new G4PVPlacement( transform, acryl_lv, "PMT_acryl_phys", fWaterLogical,false, 0,  true);
       new G4PVPlacement(nullptr, G4ThreeVector(0,0,0), pmt_air_lv, "PMT_air_phys", acryl_lv, false, 0, true);
       new G4PVPlacement( nullptr,G4ThreeVector(0,0,0), borosilikat_lv, "PMT_borosilikat_phys", pmt_air_lv, false, 0,  true );
       new G4PVPlacement( nullptr, G4ThreeVector(0,0,0),photocathode_lv, "PMT_photocathode_phys", borosilikat_lv, false, PMT_ID );
-      new G4PVPlacement( transform, G4ThreeVector(xpos_cone, ypos_cone, pos_z_cone), pmt_steel_cone_lv, "PMT_cone_phys", fWaterLogical, false, 0,  true);
-      new G4PVPlacement( transform, G4ThreeVector(xpos_bottom, ypos_bottom, pos_z_bottom), pmt_steel_bottom_lv, "PMT_bottom_phys", fWaterLogical, false, 0,  true);
+      new G4PVPlacement( transform_cone, pmt_steel_cone_lv, "PMT_cone_phys", fWaterLogical, false, 0,  true);
+      new G4PVPlacement( transform_bottom, pmt_steel_bottom_lv, "PMT_bottom_phys", fWaterLogical, false, 0,  true);
          
       
       //new G4PVPlacement(transform, fPMTLogical, "PMT_phys", fWaterLogical, false, PMT_ID);
@@ -1020,7 +1062,7 @@ new G4PVPlacement(
     } 
   }
   G4cout <<"lateral PMT  " << n_PMT << G4endl;
-
+*/
 
   auto* water_only_solid1 = new G4SubtractionSolid("water_only1", WaterSolid, CryostatSolid, 0, G4ThreeVector(0,0, cryo_z_displacement));
   auto* water_only_solid2 = new G4SubtractionSolid("water_only2", water_only_solid1, AirBufferSolid, 0, G4ThreeVector(0,0, air_buffer_offset));
