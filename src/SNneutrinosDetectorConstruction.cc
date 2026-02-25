@@ -453,7 +453,8 @@ WaterToVM2000_opSurface->SetMaterialPropertiesTable(borderMPT);
  for (int j=1; j<=bottom_circles; j++){ 
     G4int PMT_bottom_circle = G4int(n_PMT_ring[j-1]/(bottom_circles - j +1));
     for (int i=1;i<=n_PMT_ring[j-1]; i++) {
-      if (j==1 && (i==6 || i==12 )){
+      if ((j==1 && (i==6 || i==12 ))
+      || (j==2 && (i==4 || i==7))){
         continue;
       }
       else{
@@ -477,6 +478,11 @@ WaterToVM2000_opSurface->SetMaterialPropertiesTable(borderMPT);
   G4double ring_lateral_pos [4] = {2000, 3500, 5000, 6500};
   for (int j=1; j<=rings; j++) { 
     for (int i=0;i<PMT_lateral[j-1]; i++) {
+      if ((j==1 && (i==4 || i==5 || i==6 || i==7 ))
+      || (j==2 && (i==4 || i==5))
+      || (j==3 && (i==0 || i==3))){
+        continue;
+      }
       if (j==2){
         pos_theta = double(CLHEP::twopi)*(i+1/2.)/PMT_lateral[j-1];
       }
