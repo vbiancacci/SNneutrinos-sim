@@ -24,6 +24,13 @@ class SNneutrinosPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   void GeneratePrimaries(G4Event*) override;
   std::vector<double> ReadEnergiesFromGrabmayer(const std::string& );
   std::vector<double> ReadEnergiesFromANNRIGd(const std::string& );
+  struct MuonData {
+    std::string particleName;
+    double energy;
+    double x, y, z;
+    double px, py, pz;
+  };
+  MuonData SetMuonFromMUSUNdat(const std::string&);
 
   G4ParticleGun* GetParticleGun() { return fParticleGun; }
 
@@ -40,6 +47,8 @@ class SNneutrinosPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   TRandom3* phiGenerator = new TRandom3(0);
   //G4String NCaptureModel = "../../NeutronCaptureModels/156Gd-5keV-cascades.txt";
   G4String NCaptureModel = "../../NeutronCaptureModels/ANNRI-Gd155.txt";
+  G4String MUSUNdat = "/home/valentina/GSSI/remage-bootcamp/musun.dat";
+
 };
 
 

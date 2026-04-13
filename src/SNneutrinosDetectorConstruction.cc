@@ -160,6 +160,7 @@ G4VPhysicalVolume* SNneutrinosDetectorConstruction::Construct()
   //# Copy the first element to 0th position
   wls_absorption[0] = wls_absorption[1]; // # depending on path length in foil --> angle
   wls_emission[0] = wls_emission[1];
+  
 
   std::vector<G4double> FiberRIndex (n_energy, 1.15);
   std::vector<G4double> FiberABS (n_energy, 50*m); //*m  
@@ -203,9 +204,14 @@ G4VPhysicalVolume* SNneutrinosDetectorConstruction::Construct()
 
 
   // World (hall)
-  auto* worldSolid = new G4Tubs("World", 0.0 * cm, (hallrad + stone + 0.1) * cm, (hallhheight + stone + offset + 0.1) * cm, 0.0, CLHEP::twopi);
+  //for muon simulations with musun.dat
+  auto* worldSolid = new G4Box("World", 16*m, 16*m, 20*m);
   auto* fWorldLogical  = new G4LogicalVolume(worldSolid, worldMat, "World_log");
   auto* fWorldPhysical = new G4PVPlacement(nullptr, G4ThreeVector(), fWorldLogical,"World_phys", nullptr, false, 0);
+
+  //auto* worldSolid = new G4Tubs("World", 0.0 * cm, (hallrad + stone + 0.1) * cm, (hallhheight + stone + offset + 0.1) * cm, 0.0, CLHEP::twopi);
+  //auto* fWorldLogical  = new G4LogicalVolume(worldSolid, worldMat, "World_log");
+  //auto* fWorldPhysical = new G4PVPlacement(nullptr, G4ThreeVector(), fWorldLogical,"World_phys", nullptr, false, 0);
 
   //Tank
   auto* TankSolid = new G4Tubs("Tank", 0.,outer_water_tank_radius, inner_tank_height/2., 0, CLHEP::twopi);

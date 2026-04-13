@@ -48,6 +48,36 @@ SNneutrinosPrimaryGeneratorAction::~SNneutrinosPrimaryGeneratorAction()
 void SNneutrinosPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
 {
 
+  //uncomment if you want to generate muons from MUSUN.dat
+  
+  MuonData muon = SetMuonFromMUSUNdat(MUSUNdat);
+
+  
+  G4String particleName = muon.particleName;
+  G4double energy = muon.energy*GeV;
+  G4double x = muon.x*cm;
+  G4double y = muon.y*cm;
+  G4double z = muon.z*cm;
+  G4double px = muon.px;
+  G4double py = muon.py;
+  G4double pz = muon.pz;
+  
+  G4ParticleTable* particleTable = G4ParticleTable::GetParticleTable();
+  G4ParticleDefinition* def_particle = particleTable->FindParticle(particleName); //e+
+  fParticleGun->SetParticleDefinition(def_particle);
+
+  fParticleGun->SetParticleEnergy(energy);
+
+  G4ThreeVector momentumDir(px, py, pz);
+  G4ThreeVector point(x, y, z);
+  fParticleGun->SetParticleMomentumDirection(momentumDir);
+  fParticleGun->SetParticlePosition(point);
+
+  fParticleGun->GeneratePrimaryVertex(anEvent);
+
+  
+  /*
+  
     G4LogicalVolume* tank_lvol = G4LogicalVolumeStore::GetInstance()->GetVolume("Tank_log");
     G4LogicalVolume* pmt_lvol = G4LogicalVolumeStore::GetInstance()->GetVolume("PMT_log");
     G4LogicalVolume* water_only_lvol = G4LogicalVolumeStore::GetInstance()->GetVolume("Water_only_log");
@@ -85,7 +115,7 @@ void SNneutrinosPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
     //G4cout << "h " << pos_z << " " << 650 *cm << G4endl;
     
     //fParticleGun->SetParticlePosition(point);
-    //fParticleGun->SetParticlePosition(G4ThreeVector(0,500*cm,0));
+    fParticleGun->SetParticlePosition(G4ThreeVector(-687.5*mm, -1190.78*mm, -4272.96*mm));
 
     
     G4double px, py, pz;
@@ -99,7 +129,9 @@ void SNneutrinosPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
     py = -std::sin(theta) * sin(phi);
     G4ThreeVector momentumDir(px, py, pz);
     fParticleGun->SetParticleMomentumDirection(momentumDir);
-    fParticleGun->SetParticlePosition(point);
+    //fParticleGun->SetParticlePosition(point);
+
+    fParticleGun->SetParticleMomentumDirection(G4ThreeVector(0,0,-1));
     
   
     G4double energy = 60*MeV; //46.1328 *MeV; //46.1328
@@ -107,6 +139,7 @@ void SNneutrinosPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
     fParticleGun->SetParticleEnergy(energy);
 
     fParticleGun->GeneratePrimaryVertex(anEvent);
+    */
   }
 
 
@@ -178,4 +211,34 @@ std::vector<double> SNneutrinosPrimaryGeneratorAction::ReadEnergiesFromANNRIGd(c
       }
     }
     return energies;
+}
+
+SNneutrinosPrimaryGeneratorAction::MuonData SNneutrinosPrimaryGeneratorAction::SetMuonFromMUSUNdat(const std::string& filename) {
+  MuonData muon;
+
+  std::ifstream infile(filename);
+  std::string line;
+  int totalRows = 1000;
+  std::uniform_int_distribution<> dis(0, totalRows);
+  std::random_device rd;
+  std::mt19937 gen(rd());
+  int randomIndex = dis(gen);
+  //int randomIndex = std::rand() % totalRows;
+  //G4cout << "random index " << randomIndex << G4endl; 
+  for (int i = 0; i < randomIndex; ++i) {
+      std::getline(infile, line);
+  }
+  std::getline(infile, line);
+  //G4cout << line << G4endl;
+  std::istringstream iss(line);
+  int nn;
+  while (iss >> nn >> muon.particleName >> muon.energy >> muon.x >> muon.y >> muon.z >> muon.px >> muon.py >> muon.pz) {
+      // Store or use the values as needed
+      //G4cout << "Particle: " << muon.particleName << ", Energy: " << muon.energy << " GeV, Position: (" << muon.x << ", " << muon.y << ", " << muon.z <<
+      //) cm, Momentum: (" << muon.px << ", " << muon.py << ", " << muon.pz << ")" << G4endl;
+      if (muon.particleName==10)        muon.particleName="mu-";
+      else muon.particleName="mu+";
+  }
+
+  return muon;
 }

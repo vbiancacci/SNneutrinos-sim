@@ -44,6 +44,27 @@ void SNneutrinosSteppingAction::UserSteppingAction(const G4Step* step)
   auto secTrack = step->GetSecondaryInCurrentStep();
   G4double secSize = (*secTrack).size();
 
+  //muons simulations from musun.dat
+  G4StepPoint* startPoint = step->GetPreStepPoint();
+  G4StepPoint* endPoint   = step->GetPostStepPoint();
+
+  G4VPhysicalVolume* startVolume = startPoint->GetTouchable()->GetVolume();
+  G4VPhysicalVolume* endVolume   = endPoint->GetTouchable()->GetVolume();
+
+  G4String startVolumeName = "NoVolume";
+  G4String endVolumeName   = "NoVolume";
+
+  if (startVolume) {
+      G4LogicalVolume* lv = startVolume->GetLogicalVolume();
+      if (lv) startVolumeName = lv->GetName();
+  }
+
+  if (endVolume) {
+      G4LogicalVolume* lv = endVolume->GetLogicalVolume();
+      if (lv) endVolumeName = lv->GetName();
+  }
+//
+/*
   G4StepPoint* endPoint   = step->GetPostStepPoint();
   G4StepPoint* startPoint = step->GetPreStepPoint();
 
@@ -51,8 +72,9 @@ void SNneutrinosSteppingAction::UserSteppingAction(const G4Step* step)
 
   G4String endVolumeName = endPoint->GetTouchable()->GetVolume() -> GetLogicalVolume() -> GetName();
 
-
-
+G4cout << "Step " << track->GetCurrentStepNumber() << ": " << particleDef->GetParticleName() << " from " << startVolumeName << " to " << endVolumeName << G4endl;
+//remove the comment below for e+ simulations
+  
   if (endVolumeName == "World_log" || startVolumeName == "World_log"){
     //auto voll =  startPoint->GetTouchable()->GetVolume() -> GetLogicalVolume() -> GetName();
     //auto test =  step->GetTrack()->GetNextVolume()->GetName();
@@ -67,7 +89,7 @@ void SNneutrinosSteppingAction::UserSteppingAction(const G4Step* step)
     ResetBounceCounter();
     track->SetTrackStatus(fStopAndKill);
   }
-
+*/
 
   if (track->GetVolume() and track->GetNextVolume()){
    
@@ -117,7 +139,7 @@ void SNneutrinosSteppingAction::UserSteppingAction(const G4Step* step)
       if(track->GetParentID() > 0){ 
         G4String procName = endPoint->GetProcessDefinedStep()->GetProcessName();
 
-        //G4cout << procName << " " ;
+        //G4cout <<"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << procName << " " ;
         if(procName.compare("OpAbsorption") == 0) 
           run->AddAbsorption();
        
