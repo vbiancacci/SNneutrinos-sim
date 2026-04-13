@@ -131,9 +131,14 @@ class SNneutrinosDetectorConstruction : public G4VUserDetectorConstruction
 
     std::vector <double> table;
  
-    
+    double e_in_nm;
+    double e_in_nm_0;
+
     for (auto e : energy){
-      auto em = Graph->Eval(LambdaE/e/nanometer);
+      e_in_nm = LambdaE/e/nanometer;
+      if (e==energy[0]) e_in_nm_0 = e_in_nm;
+      auto em = Graph->Eval(e_in_nm);
+      em *= (e_in_nm*e_in_nm) / (e_in_nm_0 * e_in_nm_0);
       //G4cout << volume << " " << em << G4endl;
       table.push_back(em >= 0 ? em : 0);
     }
